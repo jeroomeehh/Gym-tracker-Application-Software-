@@ -81,19 +81,21 @@ flutter:
   # "family" key with the font family name, and a "fonts" key with a
   # list giving the asset and other descriptors for the font. For
   # example:
-  fonts:
-    - family: bahnschrift
-      fonts:
-        - asset: fonts/bahnschrift.ttf
-          weight: 400
-    - family: impact
-      fonts:
-        - asset: fonts/impact.ttf
-          weight: 700
-    - family: bayon
-      fonts:
-        - asset: fonts/bayon.ttf
-          weight: 500
+  # NOTE: font files (bahnschrift.ttf, impact.ttf, bayon.ttf) are missing from
+  # the repo, so this section is commented out to allow the app to build.
+  # fonts:
+  #   - family: bahnschrift
+  #     fonts:
+  #       - asset: fonts/bahnschrift.ttf
+  #         weight: 400
+  #   - family: impact
+  #     fonts:
+  #       - asset: fonts/impact.ttf
+  #         weight: 700
+  #   - family: bayon
+  #     fonts:
+  #       - asset: fonts/bayon.ttf
+  #         weight: 500
   
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
