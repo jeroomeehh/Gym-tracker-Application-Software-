@@ -24,10 +24,10 @@ So this demo build wraps the app in a phone frame and adds a **"Simulate Workout
 From the `main` branch, inside `gym_mobile_flutter/gym_mobile_flutter/`:
 
 ```bash
-./build_demo_site.sh
+./build_demo_site.sh --base-href /Gym-tracker-Application-Software-/
 ```
 
-This runs `flutter build web` and then swaps the output so:
+This runs `flutter build web` (with the `--base-href` needed since this is a GitHub Pages *project* site served from a repo subpath, not the domain root) and then swaps the output so:
 - `build/web/gym_app.html` = the real compiled Flutter app (Flutter always builds to `index.html`, so the script renames it)
 - `build/web/index.html` = a copy of `web/phone.html`, the phone simulator wrapper
 
