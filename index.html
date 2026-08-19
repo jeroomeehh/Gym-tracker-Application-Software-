@@ -1,46 +1,478 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
+<meta charset="UTF-8" />
+<title>Gym Tracker - Android Phone Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bezel: #111318;
+    --screen-radius: 34px;
+    /* Fixed "device" resolution the phone frame is built at. The frame is
+       scaled (via JS, using a CSS transform) to fit the browser window, but
+       its layout box always stays this size so the app inside gets a full,
+       consistent phone-sized viewport instead of being squeezed and clipped. */
+    --device-width: 412px;
+    --device-height: 950px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
 
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
+  body {
+    display: flex;
+    flex-direction: column;
+    color: #e8eaf0;
+    background:
+      radial-gradient(circle at 15% 15%, rgba(46, 125, 50, 0.35) 0%, rgba(46, 125, 50, 0) 45%),
+      radial-gradient(circle at 85% 20%, rgba(255, 145, 0, 0.16) 0%, rgba(255, 145, 0, 0) 45%),
+      radial-gradient(circle at 50% 100%, rgba(60, 90, 200, 0.18) 0%, rgba(60, 90, 200, 0) 55%),
+      linear-gradient(160deg, #1c1f2a 0%, #14161f 55%, #0d0e13 100%);
+    background-color: #14151a;
+  }
 
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+  /* Faint dot-grid texture over the whole background for a bit of depth,
+     reminiscent of gym flooring / graph paper without being distracting. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events: none;
+    z-index: 0;
+  }
 
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
-  <base href="/Gym-tracker-Application-Software-/">
+  /* Demo-mode notice banner explaining this is a frontend-only showcase. */
+  .demo-banner {
+    position: relative;
+    z-index: 5;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 16px 16px 0;
+    padding: 12px 18px;
+    background: rgba(255, 193, 7, 0.12);
+    border: 1px solid rgba(255, 193, 7, 0.35);
+    border-radius: 12px;
+    color: #ffe6a3;
+    font-size: 13px;
+    line-height: 1.5;
+    backdrop-filter: blur(6px);
+  }
+  .demo-banner .demo-icon {
+    font-size: 20px;
+    line-height: 1;
+    flex: 0 0 auto;
+  }
+  .demo-banner strong {
+    color: #ffd873;
+  }
+  .demo-banner .demo-text { flex: 1 1 auto; }
 
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  .stage {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 36px;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 20px;
+  }
 
-  <!-- iOS meta tags & icons -->
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="gym_mobile_app">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  /* Sized by JS to the phone's on-screen (scaled) footprint, so the flex
+     layout reserves exactly the right amount of space next to it - the
+     .phone inside is scaled with a transform, which doesn't affect layout
+     size on its own. */
+  .phone-scale-wrap {
+    position: relative;
+    flex: 0 0 auto;
+  }
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  .phone {
+    position: relative;
+    top: 0;
+    left: 0;
+    width: var(--device-width);
+    height: var(--device-height);
+    background: var(--bezel);
+    border-radius: 46px;
+    padding: 14px 12px;
+    box-shadow:
+      0 0 0 2px #2a2d35,
+      0 25px 60px rgba(0,0,0,0.55),
+      inset 0 0 0 1px rgba(255,255,255,0.04);
+    transform-origin: top left;
+    /* scale is set/updated by JS */
+  }
 
-  <title>gym_mobile_app</title>
-  <link rel="manifest" href="manifest.json">
+  /* Decorative side buttons */
+  .power-btn {
+    position: absolute;
+    right: -3px;
+    top: 150px;
+    width: 3px;
+    height: 70px;
+    background: #05060a;
+    border-radius: 2px 0 0 2px;
+  }
+  .vol-up, .vol-down, .vol-silent {
+    position: absolute;
+    left: -3px;
+    width: 3px;
+    background: #05060a;
+    border-radius: 0 2px 2px 0;
+  }
+  .vol-silent { top: 110px; height: 30px; }
+  .vol-up { top: 160px; height: 55px; }
+  .vol-down { top: 225px; height: 55px; }
+
+  .screen-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    border-radius: var(--screen-radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Status bar */
+  .status-bar {
+    position: relative;
+    z-index: 3;
+    height: 30px;
+    flex: 0 0 30px;
+    background: #000;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  /* Notch / punch-hole camera */
+  .notch {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 10px;
+    background: #05060a;
+    border-radius: 50%;
+    z-index: 4;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.03);
+  }
+
+  /* App content (iframe) */
+  .app-viewport {
+    position: relative;
+    flex: 1 1 auto;
+    background: #fff;
+    overflow: hidden;
+  }
+  #app-frame {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+
+  /* Bottom Android nav bar */
+  .nav-bar {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 56px;
+    height: 56px;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+  }
+  .nav-btn {
+    background: none;
+    border: none;
+    color: #e8e8e8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    transition: background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .nav-btn:active { background: rgba(255,255,255,0.15); }
+  .nav-btn svg { width: 22px; height: 22px; fill: none; stroke: #eee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-btn.home-btn .home-circle { fill: none; stroke: #eee; stroke-width: 2; }
+
+  .caption {
+    position: absolute;
+    bottom: -34px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #8a8f9a;
+    font-size: 12px;
+  }
+
+  /* Side panel: sits next to the phone (not overlapping it), holding the
+     animated workout buddy and the sensor-simulation button. */
+  .side-panel {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: 220px;
+  }
+
+  .buddy-stage {
+    position: relative;
+    width: 160px;
+    height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 70%);
+    border-radius: 50%;
+  }
+  .buddy-emoji {
+    font-size: 84px;
+    line-height: 1;
+    filter: drop-shadow(0 6px 10px rgba(0,0,0,0.4));
+    transform-origin: bottom center;
+    display: inline-block;
+  }
+  /* Single squat motion: sink down once, then spring back to a standing
+     pose. animation-iteration-count is 1 (default) so it plays exactly once
+     per click rather than looping, and the class is removed on
+     'animationend' so the emoji is left in its normal standing state and
+     the animation can be retriggered on the next click. */
+  .buddy-emoji.squatting {
+    animation: squat-once 0.7s ease-in-out 1;
+  }
+  @keyframes squat-once {
+    0%   { transform: scaleY(1) translateY(0); }
+    35%  { transform: scaleY(0.68) translateY(20px); }
+    55%  { transform: scaleY(0.68) translateY(20px); }
+    100% { transform: scaleY(1) translateY(0); }
+  }
+
+  .buddy-caption {
+    color: #cfd3da;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+    min-height: 18px;
+  }
+
+  .sensor-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #2e7d32;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+    transition: transform 0.1s ease, background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sensor-btn:hover { background: #34893a; }
+  .sensor-btn:active { transform: scale(0.96); background: #256428; }
+  .sensor-btn svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sensor-hint {
+    color: #9aa1ad;
+    font-size: 11px;
+    text-align: center;
+  }
+</style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+<div class="demo-banner">
+  <span class="demo-icon">&#9888;&#65039;</span>
+  <div class="demo-text">
+    <strong>Demo build</strong> &mdash; the real Arduino motion sensor isn't connected here,
+    so login/sign-up credentials aren't checked and won't be saved. Use the
+    <strong>Simulate Workout Motion</strong> button to trigger rep counting instead.
+    This build exists purely to showcase the app's frontend design and screen flow.
+  </div>
+</div>
+
+<div class="stage">
+  <div class="phone-scale-wrap" id="phone-scale-wrap">
+    <div class="phone" id="phone">
+      <div class="power-btn"></div>
+      <div class="vol-silent"></div>
+      <div class="vol-up"></div>
+      <div class="vol-down"></div>
+
+      <div class="screen-wrap">
+        <div class="notch"></div>
+
+        <div class="status-bar">
+          <span id="clock">9:41</span>
+        </div>
+
+        <div class="app-viewport">
+          <iframe id="app-frame" src="gym_app.html" title="Gym Tracker App"></iframe>
+        </div>
+
+        <div class="nav-bar">
+          <button class="nav-btn back-btn" id="back-btn" title="Back">
+            <svg viewBox="0 0 24 24"><path d="M15 4 L7 12 L15 20"/></svg>
+          </button>
+          <button class="nav-btn home-btn" id="home-btn" title="Home">
+            <svg viewBox="0 0 24 24"><circle class="home-circle" cx="12" cy="12" r="9"/></svg>
+          </button>
+          <button class="nav-btn square" id="recents-btn" title="Recent apps">
+            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="caption">Android phone simulator &middot; Gym Tracker</div>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <div class="buddy-stage">
+      <span class="buddy-emoji" id="buddy-emoji">🧍</span>
+    </div>
+    <div class="buddy-caption" id="buddy-caption">&nbsp;</div>
+    <button class="sensor-btn" id="sensor-btn" title="Simulate a workout motion detected by the Arduino sensor">
+      <svg viewBox="0 0 24 24"><path d="M4 12h3l2-7 4 14 2-7h5"/></svg>
+      Simulate Workout Motion
+    </button>
+    <div class="sensor-hint">Sends a BLE-style [1,0,0,0] reading to the app, as if the Arduino sensed a rep</div>
+  </div>
+</div>
+
+<script>
+  const frame = document.getElementById('app-frame');
+  const clock = document.getElementById('clock');
+  const phone = document.getElementById('phone');
+  const phoneScaleWrap = document.getElementById('phone-scale-wrap');
+  const buddyEmoji = document.getElementById('buddy-emoji');
+  const buddyCaption = document.getElementById('buddy-caption');
+
+  const DEVICE_W = 412;
+  const DEVICE_H = 950;
+
+  function updateClock() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = now.getMinutes().toString().padStart(2, '0');
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    clock.textContent = `${h}:${m} ${ampm}`;
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  // Keep the phone at a fixed device resolution (so the app inside always gets
+  // a full, unclipped phone-sized viewport) and scale it down with a
+  // transform to fit the browser window. The wrapper's own box is resized to
+  // match the scaled footprint so the flex layout puts the side panel right
+  // next to the visible phone edge instead of leaving a full-size gap.
+  const stageEl = document.querySelector('.stage');
+  function fitPhone() {
+    const sidePanelSpace = 260;
+    const margin = 40;
+    // Measure the stage's own available height (rather than the full window)
+    // since the demo banner above it takes up variable vertical space.
+    const availableHeight = stageEl.clientHeight;
+    const scale = Math.min(
+      1,
+      (window.innerWidth - margin - sidePanelSpace) / DEVICE_W,
+      (availableHeight - margin) / DEVICE_H
+    );
+    phone.style.transform = `scale(${scale})`;
+    phoneScaleWrap.style.width = `${DEVICE_W * scale}px`;
+    phoneScaleWrap.style.height = `${DEVICE_H * scale}px`;
+  }
+  fitPhone();
+  window.addEventListener('resize', fitPhone);
+
+  // Back button: navigate back within the app's iframe history (browser-integrated
+  // Navigator pop in Flutter web), falling back to no-op if there's nothing to pop.
+  document.getElementById('back-btn').addEventListener('click', () => {
+    try {
+      frame.contentWindow.history.back();
+    } catch (e) {
+      console.warn('Back navigation blocked:', e);
+    }
+  });
+
+  // Home button: reload the app to its start screen, mimicking a return to the
+  // home/launch state.
+  document.getElementById('home-btn').addEventListener('click', () => {
+    frame.src = 'gym_app.html';
+  });
+
+  // Simulate Workout Motion: posts a message into the app's iframe shaped
+  // exactly like the [1,0,0,0] BLE characteristic notification the real
+  // Arduino sensor sends when it detects a rep. The app (see
+  // lib/ble_web_bridge_web.dart) listens for this on the web build and feeds
+  // it through the same counting logic as a real BLE notification. A short
+  // delay later we send [0,0,0,0], mirroring the sensor's "reset" reading so
+  // each click reliably counts as exactly one rep.
+  function postSimulatedValue(value) {
+    frame.contentWindow.postMessage(
+      JSON.stringify({ type: 'gym-ble-simulate', value }),
+      window.location.origin
+    );
+  }
+
+  // Plays a single squat: the buddy sinks down once and springs back up to
+  // its normal standing pose, then the 'squatting' class is removed on
+  // 'animationend' so the emoji is left standing and ready for the next
+  // click (rapid clicks restart the animation cleanly via a forced reflow).
+  let buddyCaptionTimeoutId = null;
+
+  function playSquatAnimation() {
+    buddyEmoji.classList.remove('squatting');
+    void buddyEmoji.offsetWidth; // force reflow to allow restarting the animation
+    buddyEmoji.classList.add('squatting');
+    buddyCaption.textContent = 'Squat!';
+
+    clearTimeout(buddyCaptionTimeoutId);
+    buddyCaptionTimeoutId = setTimeout(() => {
+      buddyCaption.textContent = '';
+    }, 900);
+  }
+
+  buddyEmoji.addEventListener('animationend', () => {
+    buddyEmoji.classList.remove('squatting');
+  });
+
+  document.getElementById('sensor-btn').addEventListener('click', () => {
+    postSimulatedValue([1, 0, 0, 0]);
+    setTimeout(() => postSimulatedValue([0, 0, 0, 0]), 350);
+    playSquatAnimation();
+  });
+</script>
 </body>
 </html>
