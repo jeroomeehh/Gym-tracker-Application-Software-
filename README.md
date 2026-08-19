@@ -2,6 +2,8 @@
 
 An end-to-end **embedded systems + mobile app** group project that turns a wearable Arduino board into a real-time workout tracker. An Arduino Nano 33 BLE Sense is worn on the body during exercise, where it samples motion data, classifies the activity (e.g. squatting vs. resting) using an on-device machine learning model, and streams live predictions over Bluetooth Low Energy to a companion Flutter mobile app — which counts reps, times the session, and logs workout history.
 
+**LiveDemo Link: https://jeroomeehh.github.io/Gym-tracker-Application-Software-/**
+
 > **About this repo:** This was a team project built for a university module. **My primary contribution was the Flutter mobile app** (UI/UX, screen flow, BLE client integration, and state/timer logic for rep counting), and I also contributed to the **Arduino/embedded side** (BLE service setup and integration work alongside teammates who led the ML/DSP pipeline). See [My Contributions](#my-contributions) below for specifics. I'm sharing this repo to showcase the full system, but credit for the on-device ML/signal-processing pipeline belongs to my teammates.
 
 ## What it does
