@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/foundation.dart'; // for listEquals
+import 'package:gym_mobile_app/ble_web_bridge.dart';
 
 class SquatCountingPage extends StatefulWidget {
   const SquatCountingPage({Key? key}) : super(key: key);
@@ -28,20 +29,52 @@ class _SquatCountingPageState extends State<SquatCountingPage> {
   final String targetDeviceId = "B5:28:A9:63:9A:0D";
   final String targetCharIdentifier = "fff1";
 
+  // Subscription to simulated sensor values (web only), used so a browser-side
+  // "simulate workout motion" button can drive this page without real BLE
+  // hardware, the same way a real Arduino characteristic notification would.
+  StreamSubscription<List<int>>? _simulatedSubscription;
+
   @override
   void initState() {
     super.initState();
     _startTimer();
     _checkPermissionsAndInit();
+    _simulatedSubscription = simulatedBleValueStream().listen(
+      _handleIncomingValue,
+    );
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _simulatedSubscription?.cancel();
     // Disconnect from the BLE device when the page is disposed,
     // ensuring a fresh connection when the page is loaded again.
     _connectedDevice?.disconnect();
     super.dispose();
+  }
+
+  // Shared handler for a notification value, whether it came from a real BLE
+  // characteristic or a simulated sensor reading.
+  void _handleIncomingValue(List<int> value) {
+    if (!mounted) return;
+    if (listEquals(value, [1, 0, 0, 0])) {
+      setState(() {
+        // For the true counter, only increment if the previous value was not [1,0,0,0].
+        if (!_lastWasOne) {
+          _trueCounter++;
+          _lastWasOne = true;
+        }
+      });
+    } else if (listEquals(value, [0, 0, 0, 0])) {
+      // Reset the flag so a subsequent [1,0,0,0] counts as new.
+      setState(() {
+        _lastWasOne = false;
+      });
+    }
+    setState(() {
+      notificationValue = value.toString();
+    });
   }
 
   // Timer that updates every second.
@@ -125,26 +158,7 @@ class _SquatCountingPageState extends State<SquatCountingPage> {
           targetCharIdentifier,
         )) {
           await characteristic.setNotifyValue(true);
-          characteristic.value.listen((value) {
-            // If the received value is [1,0,0,0]:
-            if (listEquals(value, [1, 0, 0, 0])) {
-              setState(() {
-                // For the true counter, only increment if the previous value was not [1,0,0,0].
-                if (!_lastWasOne) {
-                  _trueCounter++;
-                  _lastWasOne = true;
-                }
-              });
-            } else if (listEquals(value, [0, 0, 0, 0])) {
-              // Reset the flag so a subsequent [1,0,0,0] counts as new.
-              setState(() {
-                _lastWasOne = false;
-              });
-            }
-            setState(() {
-              notificationValue = value.toString();
-            });
-          });
+          characteristic.value.listen(_handleIncomingValue);
           break;
         }
       }
